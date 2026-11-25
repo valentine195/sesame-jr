@@ -1,0 +1,8 @@
+# Merge these values into the existing ingress-nginx Helm release on upgrade.
+# HAProxy owns host ports 80 and 443 and forwards to these existing NodePorts.
+controller:
+  service:
+    type: NodePort
+    nodePorts:
+      http: 32602
+      https: 31647

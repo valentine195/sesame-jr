@@ -1,0 +1,12 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: registry-public
+  namespace: registry
+spec:
+  secretName: registry-public-tls
+  dnsNames:
+    - registry.javalent.com
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer

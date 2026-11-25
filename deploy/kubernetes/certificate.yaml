@@ -1,0 +1,11 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: sesame-jr-public
+spec:
+  secretName: sesame-jr-public-tls
+  dnsNames:
+    - robots.javalent.com
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer

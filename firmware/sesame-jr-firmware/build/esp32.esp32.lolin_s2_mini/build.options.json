@@ -1,0 +1,9 @@
+{
+  "additionalFiles": "../..,../..,../..",
+  "compiler.optimization_flags": "-Os",
+  "customBuildProperties": "",
+  "fqbn": "esp32:esp32:lolin_s2_mini",
+  "hardwareFolders": "/Users/jeremyvalentine/Library/Arduino15/packages/esp32/hardware/esp32/3.3.13,/Users/jeremyvalentine/Library/Arduino15/packages/esp32/hardware/esp32/3.3.13",
+  "otherLibrariesFolders": "/Users/jeremyvalentine/Documents/Arduino/libraries",
+  "sketchLocation": "/Users/jeremyvalentine/Documents/Codex/2026-11-10/referenced-chatgpt-conversation-this-is-an/outputs/sesame-jr/firmware/sesame-jr-firmware"
+}

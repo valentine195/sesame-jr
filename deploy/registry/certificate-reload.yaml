@@ -1,0 +1,117 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: registry-certificate-reload
+  namespace: registry
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: registry-certificate-reload
+  namespace: registry
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["registry-public-tls"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["registry"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: registry-certificate-reload
+  namespace: registry
+subjects:
+  - kind: ServiceAccount
+    name: registry-certificate-reload
+    namespace: registry
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: registry-certificate-reload
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: registry-certificate-reload
+  namespace: registry
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 120
+      template:
+        spec:
+          serviceAccountName: registry-certificate-reload
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: check-certificate
+              image: python:3.13-alpine@sha256:1e1f6334529d1fb26a2ef619d7cffb30a7c7d7cc1cc7338ebee283a58d1aeaca
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 64Mi
+              command:
+                - python
+                - -c
+                - |
+                  import base64
+                  import hashlib
+                  import json
+                  from pathlib import Path
+                  import ssl
+                  import urllib.request
+
+                  account = Path("/var/run/secrets/kubernetes.io/serviceaccount")
+                  context = ssl.create_default_context(cafile=str(account / "ca.crt"))
+                  token = (account / "token").read_text().strip()
+                  base = "https://kubernetes.default.svc"
+
+                  def api(path, patch=None):
+                      headers = {"Authorization": "Bearer " + token}
+                      data = None
+                      if patch is not None:
+                          headers["Content-Type"] = "application/merge-patch+json"
+                          data = json.dumps(patch).encode()
+                      request = urllib.request.Request(
+                          base + path, data=data, headers=headers,
+                          method="GET" if patch is None else "PATCH",
+                      )
+                      with urllib.request.urlopen(request, context=context, timeout=10) as response:
+                          return json.load(response)
+
+                  secret = api("/api/v1/namespaces/registry/secrets/registry-public-tls")
+                  certificate = base64.b64decode(secret["data"]["tls.crt"])
+                  digest = hashlib.sha256(certificate).hexdigest()
+                  path = "/apis/apps/v1/namespaces/registry/deployments/registry"
+                  deployment = api(path)
+                  key = "sesame.javalent.com/certificate-sha256"
+                  annotations = deployment["spec"]["template"]["metadata"].get("annotations", {})
+                  if annotations.get(key) != digest:
+                      api(path, {
+                          "metadata": {"resourceVersion": deployment["metadata"]["resourceVersion"]},
+                          "spec": {"template": {"metadata": {"annotations": {key: digest}}}},
+                      })
+                      print("Requested registry restart for updated certificate")
+                  else:
+                      print("Registry certificate is current")
