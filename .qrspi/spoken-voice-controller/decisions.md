@@ -1,0 +1,1 @@
+- User approved Option A, approach.md SHA-256 419150fe5f835f4bdf84b10dfacf0234723f6f20d1990df51703b33ff345c89c, on 2026-11-24. Proceed to Spec; implementation and deployment not approved.
